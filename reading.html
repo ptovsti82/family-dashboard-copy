@@ -1,0 +1,399 @@
+---
+layout: default
+title: Reading Challenge
+permalink: /reading/
+---
+
+<style>
+  /* The other pages fit one screen. This one is longer, so let it scroll. */
+  html, body {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #reading-app {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #FAF6EE;
+    color: #1B2A41;
+    padding: 1.75rem;
+    border-radius: 16px;
+    max-width: 900px;
+    margin: 0 auto 110px auto;
+  }
+  #reading-app .rt-serif { font-family: Georgia, 'Times New Roman', serif; }
+  #reading-app .rt-tabs { display: flex; gap: 8px; margin-bottom: 1.25rem; }
+  #reading-app .rt-tab {
+    font-family: system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: 2px solid #1B2A41;
+    background: #fff;
+    color: #1B2A41;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  #reading-app .rt-tab.active { background: #1B2A41; color: #FAF6EE; }
+  #reading-app .rt-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+  #reading-app .rt-stat { background: #fff; border-radius: 10px; padding: 14px; }
+  #reading-app .rt-stat-label { font-size: 13px; color: #6B6558; }
+  #reading-app .rt-stat-value { font-size: 28px; font-weight: 700; }
+  #reading-app .rt-input, #reading-app select {
+    font-family: system-ui, sans-serif;
+    font-size: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid #D8D2C2;
+    background: #fff;
+    color: #1B2A41;
+    min-height: 44px;
+  }
+  #reading-app .rt-btn {
+    font-family: system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 12px 22px;
+    border-radius: 10px;
+    border: none;
+    background: #1B2A41;
+    color: #FAF6EE;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  #reading-app .rt-remove {
+    background: none; border: none; color: #6B6558; cursor: pointer;
+    font-size: 14px; padding: 10px; min-height: 40px;
+  }
+  #reading-app .rt-check { width: 20px; height: 20px; }
+  #reading-app .rt-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+  #reading-app .rt-bar-label { width: 150px; font-size: 14px; }
+  #reading-app .rt-bar-track { flex: 1; height: 10px; background: #EDE7D8; border-radius: 5px; overflow: hidden; }
+  #reading-app .rt-bar-fill { height: 100%; border-radius: 5px; }
+  #reading-app .rt-bar-count { width: 56px; font-size: 14px; color: #6B6558; text-align: right; }
+  #reading-app .rt-entry {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; padding: 10px 12px; background: #fff; border-radius: 8px; margin-bottom: 5px;
+  }
+  @media (max-width: 700px) {
+    #reading-app { padding: 1rem; border-radius: 0; }
+    #reading-app .rt-stats { grid-template-columns: repeat(2, 1fr); }
+    #reading-app .rt-bar-label { width: 110px; }
+  }
+</style>
+
+<div id="reading-app"></div>
+
+<script src="{{ site.baseurl }}/assets/js/chart.umd.js"></script>
+<script>
+(function () {
+  /* Without dates in _config.yml, use this school year, or the next one in summer */
+  const now0 = new Date(), schoolYear = now0.getMonth() >= 6 || (now0.getMonth() === 5 && now0.getDate() > 15) ? now0.getFullYear() : now0.getFullYear() - 1;
+  const START_DATE = Dash.localDay({{ site.reading.start | default: "" | jsonify }} || schoolYear + "-09-01");
+  const END_DATE = Dash.localDay({{ site.reading.end | default: "" | jsonify }} || (schoolYear + 1) + "-06-15");
+  const MS_WEEK = 7 * 24 * 60 * 60 * 1000;
+  const TOTAL_WEEKS = Math.round((END_DATE - START_DATE) / MS_WEEK);
+  const CATEGORIES = {{ site.reading.categories | jsonify }}.map((c) => ({ key: c.name, label: c.name, goal: c.goal }));
+  const TOTAL_GOAL = CATEGORIES.reduce((sum, c) => sum + c.goal, 0);
+  const OTHER = "__other__";
+  const INK = "#1B2A41", GOLD = "#C4922B", GREEN = "#3F6C51", RUST = "#A8482F", TEXT_MUTED = "#6B6558";
+  const esc = Dash.esc;
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+  let KIDS = [], books = [], activeKid = "";
+  let state = {}; // kid name -> { entries, category, selectedBook, customTitle, doubleCount, error }
+  let syncStatus = ""; // shown as a small line under the title
+
+  /* Titles from the Books tab for this kid and category */
+  function menuFor(kid, category) {
+    return books.filter((b) => same(b.category, category) && (!b.who || b.who.split(",").some((w) => same(w.trim(), kid)))).map((b) => b.title);
+  }
+
+  async function load() {
+    try {
+      const d = await Dash.api("load", { parts: ["people", "reading", "books"] });
+      books = d.books;
+      KIDS = d.people.filter((p) => p.role === "kid");
+      KIDS.forEach((k) => {
+        const entries = d.reading.filter((b) => same(b.who, k.name));
+        if (state[k.name]) state[k.name].entries = entries;
+        else state[k.name] = { entries, category: CATEGORIES[0].key, selectedBook: menuFor(k.name, CATEGORIES[0].key)[0] || OTHER, customTitle: "", doubleCount: false, error: "" };
+      });
+      if (!state[activeKid]) activeKid = KIDS.length ? KIDS[0].name : "";
+      syncStatus = "";
+    } catch (e) { console.error(e); syncStatus = "Couldn’t load the reading log: " + e.message; }
+    render();
+  }
+
+  async function addBook(kid) {
+    const s = state[kid];
+    const title = s.selectedBook === OTHER ? s.customTitle.trim() : s.selectedBook;
+    if (!title) { s.error = "Enter a book title first"; render(); return; }
+    const entry = { id: "", who: kid, category: s.category, title, count: s.doubleCount ? 2 : 1, date: Dash.isoDay(new Date()) };
+    s.entries.push(entry);
+    s.error = ""; syncStatus = "Saving…"; render();
+    try {
+      entry.id = (await Dash.api("addBook", entry)).id;
+      s.customTitle = ""; s.doubleCount = false; syncStatus = "";
+    } catch (e) {
+      s.entries = s.entries.filter((x) => x !== entry);
+      s.error = "That didn’t save: " + e.message; syncStatus = "";
+    }
+    render();
+  }
+
+  async function removeBook(kid, id) {
+    const s = state[kid], before = s.entries;
+    s.entries = before.filter((e) => e.id !== id);
+    s.error = ""; syncStatus = "Removing…"; render();
+    try { await Dash.api("remove", { tab: "Reading", id }); syncStatus = ""; }
+    catch (e) { s.entries = before; syncStatus = "Couldn’t remove it: " + e.message; }
+    render();
+  }
+
+  let chart = null;
+
+  // Scales the whole page up on a big wall display.
+  function applyZoom() {
+    const el = document.getElementById("reading-app");
+    if (!el) return;
+    const w = window.innerWidth || document.documentElement.clientWidth;
+    const z = w <= 700 ? 1 : Math.max(0.85, Math.min(1.5, w / 1300));
+    el.style.zoom = z;
+  }
+  let zoomResizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(zoomResizeTimer);
+    zoomResizeTimer = setTimeout(applyZoom, 150);
+  });
+
+  function weeksBetween(a, b) { return (b - a) / MS_WEEK; }
+
+  function getMonthTicks() {
+    const ticks = [];
+    let cursor = new Date(START_DATE.getFullYear(), START_DATE.getMonth() + 1, 1);
+    while (cursor < END_DATE) {
+      ticks.push({ week: Math.round(weeksBetween(START_DATE, cursor) * 10) / 10,
+        label: cursor.toLocaleDateString("en-US", { month: "short" }) });
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    }
+    if (ticks.length && TOTAL_WEEKS - ticks[ticks.length - 1].week < 3) ticks.pop();
+    ticks.push({ week: TOTAL_WEEKS, label: END_DATE.toLocaleDateString("en-US", { month: "short" }) });
+    return ticks;
+  }
+  const MONTH_TICKS = getMonthTicks();
+
+  function computeChartData(kidKey) {
+    const entries = state[kidKey].entries;
+    const now = new Date();
+    const currentWeek = Math.max(0, Math.min(TOTAL_WEEKS, weeksBetween(START_DATE, now)));
+    const target = [], actual = [], labels = [];
+    for (let w = 0; w <= TOTAL_WEEKS; w++) {
+      labels.push(w);
+      target.push(Math.round((w / TOTAL_WEEKS) * TOTAL_GOAL * 10) / 10);
+      const cumulativeAtWeek = entries
+        .filter((e) => weeksBetween(START_DATE, Dash.localDay(e.date)) <= w)
+        .reduce((sum, e) => sum + e.count, 0);
+      actual.push(w <= currentWeek ? cumulativeAtWeek : null);
+    }
+    return { labels, target, actual, currentWeek };
+  }
+
+  function render() {
+    const s = state[activeKid];
+    if (!s) {
+      document.getElementById("reading-app").innerHTML = `<p>${esc(syncStatus || (KIDS.length ? "Loading…" : "Add someone with the role Kid to the People tab."))}</p>`;
+      return;
+    }
+    const totalRead = s.entries.reduce((sum, e) => sum + e.count, 0);
+    const fmt = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    const categoryProgress = CATEGORIES.map((c) => {
+      const read = s.entries.filter((e) => same(e.category, c.key)).reduce((sum, e) => sum + e.count, 0);
+      return { ...c, read: Math.min(read, c.goal), over: Math.max(0, read - c.goal) };
+    });
+    const { labels, target, actual, currentWeek } = computeChartData(activeKid);
+    const paceTarget = Math.round(((currentWeek / TOTAL_WEEKS) * TOTAL_GOAL) * 10) / 10;
+    const diff = Math.round((totalRead - paceTarget) * 10) / 10;
+    const weeksLeft = Math.max(0, Math.round(TOTAL_WEEKS - currentWeek));
+
+    let statusLabel = "Right on pace", statusColor = GOLD;
+    if (diff >= 1) { statusLabel = `${diff} ${diff === 1 ? "book" : "books"} ahead of pace`; statusColor = GREEN; }
+    else if (diff <= -1) { statusLabel = `${Math.abs(diff)} ${Math.abs(diff) === 1 ? "book" : "books"} behind pace`; statusColor = RUST; }
+
+    let estLabel = "Log a book to see an estimate", estColor = TEXT_MUTED;
+    if (totalRead > 0 && currentWeek >= 1) {
+      const pace = totalRead / currentWeek;
+      const weeksToFinish = TOTAL_GOAL / pace;
+      const projected = new Date(START_DATE.getTime() + weeksToFinish * MS_WEEK);
+      const diffDays = Math.round((projected - END_DATE) / (24 * 60 * 60 * 1000));
+      const dateStr = projected.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      if (diffDays <= 0) { estLabel = `${dateStr}${diffDays < 0 ? ` (${Math.abs(diffDays)}d early)` : ""}`; estColor = GREEN; }
+      else { estLabel = `${dateStr} (${diffDays}d late)`; estColor = RUST; }
+    }
+
+    const bookOptions = menuFor(activeKid, s.category);
+    const usingPlaceholderMenu = bookOptions.length === 0;
+
+    const el = document.getElementById("reading-app");
+    el.innerHTML = `
+      <div class="rt-tabs">
+        ${KIDS.map((k) => `<button class="rt-tab ${k.name === activeKid ? "active" : ""}" data-kid="${esc(k.name)}">${esc(k.name)}</button>`).join("")}
+      </div>
+      <div style="margin-bottom:1.25rem;">
+        <div class="rt-serif" style="font-size:26px;font-weight:700;letter-spacing:-0.01em;">${TOTAL_GOAL} Book Challenge</div>
+        <div style="font-size:14px;color:${TEXT_MUTED};margin-top:2px;">
+          ${fmt(START_DATE)} &ndash; ${fmt(END_DATE)} &middot; ${TOTAL_WEEKS} weeks &middot; ${esc(activeKid)}
+        </div>
+        ${syncStatus ? `<div style="font-size:12px;color:${GOLD};margin-top:4px;">${esc(syncStatus)}</div>` : ""}
+      </div>
+      <div class="rt-stats">
+        <div class="rt-stat"><div class="rt-stat-label">Books read</div>
+          <div class="rt-serif rt-stat-value">${totalRead}<span style="font-size:16px;color:${TEXT_MUTED};"> / ${TOTAL_GOAL}</span></div></div>
+        <div class="rt-stat"><div class="rt-stat-label">Weeks left</div>
+          <div class="rt-serif rt-stat-value">${weeksLeft}</div></div>
+        <div class="rt-stat"><div class="rt-stat-label">Status</div>
+          <div style="font-size:16px;font-weight:600;color:${statusColor};margin-top:6px;">${statusLabel}</div></div>
+        <div class="rt-stat"><div class="rt-stat-label">Est. finish</div>
+          <div style="font-size:15px;font-weight:600;color:${estColor};margin-top:6px;">${estLabel}</div></div>
+      </div>
+      <div style="height:300px;margin-bottom:0.5rem;"><canvas id="rt-chart"></canvas></div>
+      <div style="display:flex;gap:16px;font-size:13px;color:${TEXT_MUTED};margin-bottom:1.5rem;">
+        <span><span style="display:inline-block;width:10px;height:2px;background:${GOLD};margin-right:6px;vertical-align:middle;"></span>On-pace goal</span>
+        <span><span style="display:inline-block;width:10px;height:2px;background:${INK};margin-right:6px;vertical-align:middle;"></span>Books actually read</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${statusColor};margin-right:6px;vertical-align:middle;"></span>Today</span>
+      </div>
+      <div style="margin-bottom:1.5rem;">
+        <div class="rt-serif" style="font-size:17px;font-weight:700;margin-bottom:10px;">Progress by category</div>
+        ${categoryProgress.map((c) => `
+          <div class="rt-bar-row">
+            <div class="rt-bar-label">${esc(c.label)}</div>
+            <div class="rt-bar-track"><div class="rt-bar-fill" style="width:${(c.read / c.goal) * 100}%;background:${c.read >= c.goal ? GREEN : GOLD};"></div></div>
+            <div class="rt-bar-count">${c.read}/${c.goal}${c.over > 0 ? ` +${c.over}` : ""}</div>
+          </div>`).join("")}
+      </div>
+      <div style="background:#fff;border-radius:10px;padding:16px;">
+        <div class="rt-serif" style="font-size:17px;font-weight:700;margin-bottom:10px;">Log a finished book</div>
+        ${usingPlaceholderMenu ? `<div style="font-size:13px;color:${TEXT_MUTED};margin-bottom:8px;">No book list for this category yet. Type the title below.</div>` : ""}
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <select id="rt-category" style="flex:1 1 200px;">
+            ${CATEGORIES.map((c) => `<option value="${esc(c.key)}" ${c.key === s.category ? "selected" : ""}>${esc(c.label)}</option>`).join("")}
+          </select>
+          <select id="rt-book" style="flex:1 1 240px;">
+            ${bookOptions.map((b) => `<option value="${esc(b)}" ${b === s.selectedBook ? "selected" : ""}>${esc(b)}</option>`).join("")}
+            <option value="${OTHER}" ${s.selectedBook === OTHER ? "selected" : ""}>Other (write in)...</option>
+          </select>
+        </div>
+        ${s.selectedBook === OTHER ? `<input id="rt-custom" class="rt-input" style="width:100%;margin-bottom:10px;box-sizing:border-box;" placeholder="Type the book title" value="${esc(s.customTitle)}" />` : ""}
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <label style="font-size:14px;display:flex;align-items:center;gap:8px;">
+            <input id="rt-double" class="rt-check" type="checkbox" ${s.doubleCount ? "checked" : ""} />
+            Over 300 pages (counts as 2)
+          </label>
+          <button id="rt-add" class="rt-btn">Add book</button>
+        </div>
+        ${s.error ? `<div style="color:${RUST};font-size:14px;margin-top:8px;">${esc(s.error)}</div>` : ""}
+      </div>
+      ${s.entries.length > 0 ? `
+        <div style="margin-top:1rem;">
+          <div class="rt-serif" style="font-size:15px;font-weight:700;margin-bottom:8px;">Books logged</div>
+          ${s.entries.slice().reverse().map((e) => `
+            <div class="rt-entry">
+              <span>${esc(e.title)} <span style="color:${TEXT_MUTED};">&middot; ${esc(e.category)}${e.count === 2 ? " (2 books)" : ""}</span></span>
+              <button class="rt-remove" data-remove="${esc(e.id)}" ${e.id ? "" : "disabled"}>Remove</button>
+            </div>`).join("")}
+        </div>` : ""}
+    `;
+
+    // wire events
+    el.querySelectorAll(".rt-tab").forEach((btn) => btn.addEventListener("click", () => { activeKid = btn.dataset.kid; render(); }));
+    el.querySelector("#rt-category").addEventListener("change", (e) => {
+      s.category = e.target.value;
+      s.selectedBook = menuFor(activeKid, s.category)[0] || OTHER;
+      s.customTitle = "";
+      s.error = "";
+      render();
+    });
+    el.querySelector("#rt-book").addEventListener("change", (e) => { s.selectedBook = e.target.value; s.error = ""; render(); });
+    const customInput = el.querySelector("#rt-custom");
+    if (customInput) customInput.addEventListener("input", (e) => { s.customTitle = e.target.value; });
+    el.querySelector("#rt-double").addEventListener("change", (e) => { s.doubleCount = e.target.checked; });
+    el.querySelector("#rt-add").addEventListener("click", () => addBook(activeKid));
+    el.querySelectorAll("[data-remove]").forEach((btn) => btn.addEventListener("click", () => removeBook(activeKid, btn.dataset.remove)));
+
+    try {
+      drawChart(labels, target, actual, currentWeek, totalRead, statusColor);
+    } catch (e) {
+      console.error("Chart draw failed (rest of the page still works):", e);
+    }
+  }
+
+  function drawChart(labels, target, actual, currentWeek, totalRead, statusColor) {
+    const ctx = document.getElementById("rt-chart").getContext("2d");
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "On-pace goal", data: target, borderColor: GOLD, borderDash: [5, 4], borderWidth: 2, pointRadius: 0, fill: false, tension: 0 },
+          { label: "Books actually read", data: actual, borderColor: INK, backgroundColor: "rgba(27,42,65,0.12)", borderWidth: 3, pointRadius: 2, fill: true, tension: 0.25, spanGaps: true },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { title: (items) => `Week ${items[0].label}` } },
+        },
+        scales: {
+          x: {
+            title: { display: false },
+            grid: { display: false },
+            ticks: {
+              callback: function (value, index) {
+                const w = labels[index];
+                const monthHit = MONTH_TICKS.find((m) => Math.abs(m.week - w) < 0.6);
+                return monthHit ? monthHit.label : "";
+              },
+              autoSkip: false, maxRotation: 0, color: TEXT_MUTED, font: { size: 11, weight: "600" },
+            },
+          },
+          y: { min: 0, max: TOTAL_GOAL, ticks: { color: TEXT_MUTED, font: { size: 12 } }, grid: { color: "#D8D2C2" } },
+        },
+      },
+      plugins: [{
+        id: "todayDot",
+        afterDatasetsDraw(c) {
+          const xScale = c.scales.x, yScale = c.scales.y;
+          const x = xScale.getPixelForValue(Math.round(currentWeek));
+          const y = yScale.getPixelForValue(totalRead);
+          const ctx2 = c.ctx;
+          ctx2.save();
+          ctx2.beginPath();
+          ctx2.arc(x, y, 6, 0, Math.PI * 2);
+          ctx2.fillStyle = statusColor;
+          ctx2.strokeStyle = "#fff";
+          ctx2.lineWidth = 2;
+          ctx2.fill();
+          ctx2.stroke();
+          ctx2.font = "bold 12px system-ui";
+          ctx2.fillStyle = statusColor;
+          ctx2.textAlign = "center";
+          ctx2.fillText(`${totalRead} read`, x, y - 12);
+          ctx2.restore();
+        },
+      }],
+    });
+  }
+
+  applyZoom();
+  render();
+  load();
+})();
+</script>

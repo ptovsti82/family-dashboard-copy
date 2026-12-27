@@ -1,0 +1,13 @@
+# Captions for Daily Nature, and credits for the sample photos.
+# Add your own by path. A photo with no entry here just has no caption.
+- { file: nature/ferns.jpg, title: "Forest ferns", credit: "Unsplash", url: "https://unsplash.com/photos/_1UF_3TlKcQ" }
+- { file: nature/peaks.jpg, title: "Granite ridges", credit: "Unsplash", url: "https://unsplash.com/photos/yrwpJwDNSHE" }
+- { file: nature/dahlia.jpg, title: "Dahlia", credit: "Tj Holowaychuk", url: "https://unsplash.com/photos/iGrsa9rL11o" }
+- { file: nature/dunes.jpg, title: "Footprints in the dunes", credit: "David Emrich", url: "https://unsplash.com/photos/A9mr3TPoj0k" }
+- { file: family/lake.jpg, title: "Mountain lake", credit: "Peter Thomas", url: "https://unsplash.com/photos/Dxod5pdRtsk" }
+- { file: family/canyon.jpg, title: "Slot canyon", credit: "Ashim D'Silva", url: "https://unsplash.com/photos/WeYamle9fDM" }
+- { file: family/valley.jpg, title: "Valley", credit: "Aniket Deole", url: "https://unsplash.com/photos/M6XC789HLe8" }
+- { file: family/pier.jpg, title: "Sunset by the pier", credit: "Unsplash", url: "https://unsplash.com/photos/ces8_Bo7bhQ" }
+- { file: bonus/beach.jpg, title: "Shoreline", credit: "Nattu Adnan", url: "https://unsplash.com/photos/Ai2TRdvI6gM" }
+- { file: bonus/half-dome.jpg, title: "Snow-capped mountain", credit: "Pexels", url: "https://www.pexels.com/photo/photo-of-snow-capped-mountain-during-evening-2440024/" }
+- { file: bonus/orbit.jpg, title: "Spacecraft over the coast", credit: "SpaceX", url: "https://unsplash.com/photos/VBNb52J8Trk" }

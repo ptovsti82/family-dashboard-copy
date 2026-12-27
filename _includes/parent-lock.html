@@ -1,0 +1,106 @@
+{% comment %} The Parent PIN screen, shared by Parents and Settings. The page puts what it locks in
+#pb-main, with a #pb-lock-now button, and calls ParentLock.start(whenOpen) at the end. {% endcomment %}
+<style>
+  #pb-root {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 88px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: #0B0C10;
+    background-image: radial-gradient(ellipse at 50% 0%, #1a1a2e 0%, #0B0C10 70%);
+    color: #C5C6C7; font-family: 'Segoe UI', system-ui, sans-serif;
+    padding: 20px 16px;
+  }
+  #pb-root [hidden] { display: none !important; }
+  #pb-root button { font-family: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  #pb-root h1 {
+    color: #66FCF1; font-size: 1.6rem; text-align: center; letter-spacing: 1px;
+    text-shadow: 0 0 20px rgba(102,252,241,0.4);
+  }
+
+  /* ── PIN screen ── */
+  #pb-lock { max-width: 320px; margin: 8vh auto 0; text-align: center; }
+  #pb-lock .pb-icon { font-size: 2.6rem; margin-bottom: 8px; }
+  #pb-lock p { margin: 10px 0 18px; opacity: 0.8; }
+  #pb-pin {
+    width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #45A29E;
+    background: #1F2833; color: #fff; font-size: 1.6rem; text-align: center; letter-spacing: 8px;
+  }
+  #pb-remember-row {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin: 14px 0; font-size: 0.95rem; min-height: 32px; cursor: pointer;
+  }
+  #pb-remember { width: 20px; height: 20px; accent-color: #45A29E; }
+  #pb-go {
+    width: 100%; min-height: 50px; border: none; border-radius: 30px;
+    background: #66FCF1; color: #0B0C10; font-size: 1.05rem; font-weight: 700;
+  }
+  #pb-go:disabled { opacity: 0.5; }
+  #pb-pin-msg { min-height: 1.4em; margin-top: 12px; color: #ff9b9b; }
+  #pb-lock-now {
+    display: block; margin: 18px auto 8px; min-height: 44px; padding: 0 24px; border-radius: 30px;
+    background: none; border: 1px solid rgba(255,255,255,0.25); color: #C5C6C7; font-size: 0.95rem;
+  }
+</style>
+
+<form id="pb-lock" autocomplete="off">
+  <div class="pb-icon">🔒</div>
+  <h1>Parents only</h1>
+  <p id="pb-hint">Enter the parent PIN.</p>
+  <input id="pb-pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Parent PIN">
+  <label id="pb-remember-row"><input id="pb-remember" type="checkbox"> Keep unlocked on this phone</label>
+  <button id="pb-go" type="submit">Unlock</button>
+  <div id="pb-pin-msg" role="alert"></div>
+</form>
+
+<script>
+window.ParentLock = (function () {
+  var KEEP = Dash.key + 'parentPin';
+  var $ = function (id) { return document.getElementById(id); };
+  var pin = '';                 // checked by the backend on every request
+  var whenOpen;
+
+  if (Dash.demo) $('pb-hint').textContent = 'This is the demo, so any PIN works.';
+
+  function api(action, data) { return Dash.api(action, data, { pin: pin }); }
+
+  async function unlock(tryPin) {
+    pin = tryPin;
+    await api('checkParent');
+    $('pb-lock').hidden = true;
+    $('pb-main').hidden = false;
+    whenOpen();
+  }
+
+  $('pb-lock').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var input = $('pb-pin'), go = $('pb-go'), value = input.value.trim();
+    if (go.disabled || !value) return;
+    go.disabled = true; go.textContent = 'Checking…'; $('pb-pin-msg').textContent = '';
+    try {
+      await unlock(value);
+      if ($('pb-remember').checked) Dash.store.set(KEEP, value);
+    } catch (err) { $('pb-pin-msg').textContent = err.message; }
+    input.value = '';
+    go.disabled = false; go.textContent = 'Unlock';
+  });
+
+  function lock() {
+    Dash.store.del(KEEP);
+    pin = '';
+    $('pb-main').hidden = true;
+    $('pb-lock').hidden = false;
+    $('pb-remember').checked = false;
+  }
+
+  function start(open) {
+    whenOpen = open;
+    $('pb-lock-now').addEventListener('click', lock);
+    var kept = Dash.store.get(KEEP);
+    if (kept) unlock(kept).catch(function (e) {
+      if (e.pin) Dash.store.del(KEEP);
+      $('pb-pin-msg').textContent = e.message;
+    });
+  }
+
+  return { start: start, api: api };
+})();
+</script>

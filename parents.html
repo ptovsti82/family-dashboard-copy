@@ -1,0 +1,133 @@
+---
+layout: default
+title: Parents
+---
+
+<style>
+  /* ── Bucks screen ── */
+  #pb-main { max-width: 1100px; margin: 0 auto; }
+  #pb-status { min-height: 1.5em; margin: 6px 0 12px; text-align: center; font-size: 0.95rem; color: #66FCF1; }
+  #pb-status.error { color: #ff9b9b; }
+  #pb-kids { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .pb-card {
+    background: #1F2833; border: 1px solid #45A29E; border-radius: 16px; padding: 16px;
+    box-shadow: 0 0 20px rgba(69,162,158,0.15);
+  }
+  .pb-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .pb-name { font-size: 1.3rem; font-weight: 700; color: #fff; }
+  .pb-total { font-size: 1.8rem; font-weight: 900; color: #66FCF1; }
+  .pb-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pb-add {
+    min-height: 58px; border-radius: 12px; border: 1px solid rgba(255,215,0,0.45);
+    background: rgba(255,215,0,0.12); color: #FFD700; font-size: 1.2rem; font-weight: 800;
+  }
+  .pb-add:active { background: rgba(255,215,0,0.35); }
+  .pb-undo {
+    margin-top: 10px; width: 100%; min-height: 44px; border-radius: 12px;
+    background: none; border: 1px solid rgba(255,255,255,0.2); color: #C5C6C7; font-size: 0.95rem;
+  }
+  .pb-undo:disabled { opacity: 0.35; cursor: default; }
+</style>
+
+<div id="pb-root">
+  {% include parent-lock.html %}
+
+  <div id="pb-main" hidden>
+    <h1>⭐ Give {{ site.bucks_name | escape }}</h1>
+    <div id="pb-status" role="status"></div>
+    <div id="pb-kids"></div>
+    <button id="pb-lock-now" type="button">🔒 Lock this page</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var AMOUNTS = [5, 10, 25, 50];
+  var $ = function (id) { return document.getElementById(id); };
+  var totals = {};              // kid name → balance shown on screen
+  var undo = {};                // kid name → bonuses given on this visit, newest last
+  var queue = Promise.resolve(); // saves run one at a time so quick taps all count
+  var waiting = 0;
+
+  var api = ParentLock.api;
+
+  /* ── Screen ── */
+  function status(text, isError) {
+    $('pb-status').textContent = text;
+    $('pb-status').className = isError ? 'error' : '';
+  }
+
+  async function loadKids() {
+    status('Loading…');
+    try {
+      var kids = (await api('load', { parts: ['people'] })).people.filter(function (p) { return p.role === 'kid'; });
+      $('pb-kids').textContent = '';
+      kids.forEach(function (k) { totals[k.name] = k.bucks; $('pb-kids').appendChild(card(k)); refresh(k.name); });
+      status('');
+    } catch (e) { console.error(e); status('Couldn’t load the balances: ' + e.message, true); }
+  }
+
+  function card(kid) {
+    var el = document.createElement('div');
+    el.className = 'pb-card'; el.dataset.kid = kid.name;
+    el.innerHTML = '<div class="pb-top"><span class="pb-name"></span><span class="pb-total"></span></div>' +
+      '<div class="pb-btns"></div><button type="button" class="pb-undo"></button>';
+    el.querySelector('.pb-name').textContent = kid.icon + ' ' + kid.name;
+    AMOUNTS.forEach(function (n) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pb-add'; b.textContent = '+' + n;
+      b.setAttribute('aria-label', 'Give ' + kid.name + ' ' + n);
+      b.addEventListener('click', function () { give(kid.name, n); });
+      el.querySelector('.pb-btns').appendChild(b);
+    });
+    el.querySelector('.pb-undo').addEventListener('click', function () { takeBack(kid.name); });
+    return el;
+  }
+
+  function refresh(name) {
+    var el = Array.from(document.querySelectorAll('.pb-card')).find(function (c) { return c.dataset.kid === name; });
+    var list = undo[name] || [], u = el.querySelector('.pb-undo');
+    el.querySelector('.pb-total').textContent = totals[name] + ' ⭐';
+    u.disabled = !list.length;
+    u.textContent = list.length ? '↩ Undo +' + list[list.length - 1].amount : '↩ Undo';
+  }
+
+  /* Show the change now, save it in turn, and put it back if saving fails */
+  function change(name, delta, save, done, fail) {
+    totals[name] += delta;
+    refresh(name); status('Saving…'); waiting++;
+    queue = queue.then(async function () {
+      try {
+        var r = await save();
+        waiting--;
+        if (!waiting) { totals[name] = r.bucks; status(done); }
+      } catch (e) {
+        console.error(e);
+        waiting--; totals[name] -= delta; fail();
+        status('That didn’t save for ' + name + ': ' + e.message, true);
+      }
+      refresh(name);
+    });
+  }
+
+  function give(name, n) {
+    var entry = { amount: n }, list = undo[name] = undo[name] || [];
+    list.push(entry);
+    change(name, n, async function () {
+      var r = await api('award', { who: name, amount: n }); entry.id = r.id; return r;
+    }, '+' + n + ' for ' + name + ' saved ⭐', function () { list.splice(list.indexOf(entry), 1); });
+  }
+
+  function takeBack(name) {
+    var entry = (undo[name] || []).pop();
+    if (!entry) return;
+    change(name, -entry.amount, function () { return api('undo', { id: entry.id }); },
+      'Took back ' + entry.amount + ' from ' + name, function () { undo[name].push(entry); });
+  }
+
+  /* Don't let someone leave with a tap still saving */
+  window.addEventListener('beforeunload', function (e) { if (waiting) e.preventDefault(); });
+
+  ParentLock.start(loadKids);
+})();
+</script>

@@ -1,0 +1,12 @@
+# The pages in the menu, in order. Turn them on and off on the dashboard's Settings page.
+# more: on phones, the page goes under the More button.
+# setup, needs, guide: shown on the Settings page. Times are rough, and come after
+# connecting the Google Sheet. Keep them in step with the table in docs/index.md.
+- { key: calendar, name: Calendar, icon: "📅", path: /calendar, setup: "10 minutes", needs: "Google account", guide: 6-calendar }
+- { key: chores, name: Chores, icon: "🧹", path: /chores, setup: "15 minutes", needs: "Google account", guide: 3-chores-and-rewards }
+- { key: map, name: Map, icon: "🗺️", path: /map, setup: "2 minutes", needs: "No extra account", guide: 8-customize }
+- { key: reading, name: Reading, icon: "📚", path: /reading/, more: true, setup: "10 minutes", needs: "Google account", guide: 5-reading-and-learning }
+- { key: play, name: Play, icon: "🎲", path: /play/, more: true, setup: "20 minutes", needs: "No extra account", guide: 8-customize }
+- { key: learn, name: Learn, icon: "🎓", path: /learn/, more: true, setup: "15 minutes", needs: "Google account", guide: 5-reading-and-learning }
+- { key: workouts, name: Workouts, icon: "💪", path: /workouts, more: true, note: "Includes the box on the homepage.", setup: "5 minutes", needs: "Google account", guide: 4-workouts }
+- { key: parents, name: Parents, icon: "🔒", path: /parents, more: true, icon_only: true, setup: "1 minute", needs: "Google account", guide: 3-chores-and-rewards }

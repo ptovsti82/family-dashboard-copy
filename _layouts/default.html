@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ page.title }} | {{ site.title }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ site.baseurl }}/assets/img/favicon.svg">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        [hidden] { display: none !important; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+        body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+
+        /* ── BOTTOM NAV BAR — larger, more prominent ── */
+        .nav-container {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 14px 48px;
+            border-radius: 60px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 4px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset;
+            display: flex;
+            align-items: center;
+            gap: 36px;
+            white-space: nowrap;
+        }
+
+        .nav-logo {
+            font-weight: 900;
+            letter-spacing: 3px;
+            color: #fff;
+            text-decoration: none;
+            font-size: 1.6rem;
+            text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(255,255,255,0.3);
+        }
+
+        .nav-divider {
+            width: 1px;
+            height: 26px;
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 36px;
+        }
+        .nav-links a {
+            color: rgba(255, 255, 255, 0.65);
+            text-decoration: none;
+            font-size: 1.35rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            transition: color 0.3s;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            padding: 4px 0;
+        }
+        .nav-links a:hover { color: #fff; }
+        .nav-links a.active {
+            color: #fff;
+            border-bottom: 2px solid rgba(255,255,255,0.7);
+            padding-bottom: 2px;
+        }
+
+
+        /* Words that only appear in the phone "More" menu */
+        .nav-links > a .nav-menu-only { display: none; }
+        /* Smaller laptops: tighten the bar so every link fits */
+        @media (max-width: 1700px) {
+            .nav-container { padding: 12px 24px; gap: 20px; }
+            .nav-links { gap: 20px; }
+            .nav-links a { font-size: 1rem; letter-spacing: 1px; }
+            .nav-logo { font-size: 1.15rem; letter-spacing: 1.5px; }
+        }
+        @media (max-width: 1250px) { .nav-logo, .nav-divider { display: none; } .nav-links a { font-size: 0.9rem; } }
+
+        /* ── "More" button + menu — only used on phones ── */
+        .nav-more { display: none; position: relative; }
+        .nav-more-btn {
+            background: none; border: none; cursor: pointer; font: inherit;
+            color: rgba(255, 255, 255, 0.65);
+            font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+            -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+            padding: 4px 0;
+        }
+        .nav-more-btn.active { color: #fff; border-bottom: 2px solid rgba(255,255,255,0.7); }
+        .nav-more-menu {
+            display: none;
+            position: absolute; bottom: calc(100% + 14px); right: -8px;
+            min-width: 190px;
+            background: rgba(10, 10, 10, 0.92);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 16px; padding: 6px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+            flex-direction: column;
+        }
+        .nav-more.open .nav-more-menu { display: flex; }
+        .nav-more-menu a {
+            color: rgba(255, 255, 255, 0.85); text-decoration: none;
+            font-size: 1rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 1px; padding: 12px 14px; border-radius: 10px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .nav-more-menu a:active, .nav-more-menu a:hover { background: rgba(255,255,255,0.1); }
+        .nav-more-menu a.active { color: #fff; background: rgba(255,255,255,0.14); }
+
+        /* ── PHONES (portrait or landscape): full-width bar, extras go under "More" ── */
+        @media (max-width: 900px), (max-height: 500px) {
+            .nav-container {
+                left: 0; right: 0; bottom: 0; transform: none;
+                z-index: 1100;   /* above the homepage album buttons so the More menu isn't covered */
+                border-radius: 0; border-width: 1px 0 0 0;
+                padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+                justify-content: space-around; gap: 0;
+            }
+            .nav-logo, .nav-divider { display: none; }
+            .nav-links { width: 100%; justify-content: space-around; gap: 6px; align-items: center; }
+            .nav-links a, .nav-more-btn { font-size: 0.85rem; letter-spacing: 1px; }
+            .nav-links a.nav-extra { display: none; }
+            .nav-more { display: block; }
+        }
+
+        /* ── Demo mode note, and the PIN box from dash.js ── */
+        #demo-note {
+            position: fixed; bottom: 4px; left: 50%; transform: translateX(-50%); z-index: 1000;
+            color: rgba(255,255,255,0.7); font: 600 0.72rem system-ui, sans-serif; white-space: nowrap;
+            text-decoration: none; text-shadow: 0 1px 4px #000;
+        }
+        #demo-note u { color: #66FCF1; }
+        @media (max-width: 900px), (max-height: 500px) {
+            #demo-note { bottom: 47px; background: rgba(0,0,0,0.6); padding: 1px 10px; border-radius: 8px 8px 0 0; font-size: 0.62rem; }
+        }
+        #dash-pin {
+            position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 20px;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            color: #fff; font-family: system-ui, sans-serif; text-align: center;
+        }
+        #dash-pin form { background: #1F2833; border: 1px solid #45A29E; border-radius: 20px; padding: 28px; width: 100%; max-width: 340px; }
+        #dash-pin .i { font-size: 2.4rem; }
+        #dash-pin p { margin: 8px 0 16px; opacity: 0.8; min-height: 1.3em; }
+        #dash-pin input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #45A29E; background: #0B0C10; color: #fff; font-size: 1.5rem; text-align: center; letter-spacing: 6px; }
+        #dash-pin button { width: 100%; margin-top: 12px; min-height: 50px; border: 0; border-radius: 30px; background: #66FCF1; color: #0B0C10; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+
+        /* ── IDLE OVERLAY — shown after inactivity timeout ── */
+        #idle-overlay {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0);
+            z-index: 2000;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <script>
+        window.DASH_CONFIG = {
+            base:        "{{ site.baseurl }}",
+            page:        "{{ page.url | remove: '.html' | remove: '/' }}",
+            backend:     {{ site.backend_url | default: "" | strip | jsonify }},
+            bucksName:   {{ site.bucks_name | default: "Space Bucks" | jsonify }},
+            workoutGoal: {{ site.workout_goal | default: 3 }}
+        };
+    </script>
+    <script src="{{ site.baseurl }}/assets/js/dash.js"></script>
+    {% if site.backend_url == nil or site.backend_url == "" %}<script src="{{ site.baseurl }}/assets/js/demo-backend.js"></script>
+    <a id="demo-note" href="{{ site.baseurl }}/docs/">Demo data · <u>Make it yours</u></a>{% endif %}
+
+    {{ content }}
+
+    <!-- Invisible overlay that catches the "wake" tap when idle redirect fires -->
+    <div id="idle-overlay" onclick="cancelIdle()"></div>
+
+    <nav class="nav-container">
+        <a href="{{ site.baseurl }}/" class="nav-logo">{{ site.title }}</a>
+        <div class="nav-divider"></div>
+        <div class="nav-links">
+            <a href="{{ site.baseurl }}/">Home</a>
+            {% for p in site.data.pages %}
+            <a href="{{ site.baseurl }}{{ p.path }}" data-page="{{ p.key }}"{% if p.more %} class="nav-extra"{% endif %}{% if p.icon_only %} aria-label="{{ p.name }}">{{ p.icon }}<span class="nav-menu-only"> {{ p.name }}</span>{% else %}>{% if p.more %}{{ p.icon }} {% endif %}{{ p.name }}{% endif %}</a>
+            {% endfor %}
+            <a href="{{ site.baseurl }}/settings" class="nav-extra" aria-label="Settings">⚙️<span class="nav-menu-only"> Settings</span></a>
+            <div class="nav-more" id="nav-more">
+                <button type="button" class="nav-more-btn" id="nav-more-btn" aria-haspopup="true" aria-expanded="false">More ▴</button>
+                <div class="nav-more-menu" id="nav-more-menu"></div>
+            </div>
+        </div>
+    </nav>
+
+    <script>
+        /* ── Active nav link highlight ── */
+        (function() {
+            var path  = window.location.pathname;
+            var base  = '{{ site.baseurl }}';
+            var links = document.querySelectorAll('.nav-links a');
+            links.forEach(function(a) {
+                var href      = a.getAttribute('href');
+                var isHome    = href === base + '/' || href === base;
+                var isCurrent = isHome
+                    ? (path === base + '/' || path === base || path === base + '/index.html')
+                    : path.startsWith(href);
+                if (isCurrent) a.classList.add('active');
+            });
+
+            /* Phones: copy the extra links into the "More" menu */
+            var more  = document.getElementById('nav-more');
+            var btn   = document.getElementById('nav-more-btn');
+            var menu  = document.getElementById('nav-more-menu');
+            var extra = document.querySelectorAll('.nav-links a.nav-extra');
+            extra.forEach(function(a) {
+                var copy = a.cloneNode(true);
+                copy.classList.remove('nav-extra');
+                menu.appendChild(copy);
+                if (a.classList.contains('active')) btn.classList.add('active');
+            });
+            function setOpen(open) {
+                more.classList.toggle('open', open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                setOpen(!more.classList.contains('open'));
+            });
+            document.addEventListener('click', function(e) {
+                if (!more.contains(e.target)) setOpen(false);
+            });
+        })();
+
+        /* ── Idle redirect ─────────────────────────────────────────────────────
+         * After IDLE_MINUTES of no interaction on any page except the homepage,
+         * redirect to the homepage so the photo display resumes.
+         * A tap anywhere cancels the countdown if it fires mid-session.
+         * ─────────────────────────────────────────────────────────────────────*/
+        (function() {
+            var IDLE_MINUTES = {{ site.idle_minutes | default: 3 }};
+            var BASE         = '{{ site.baseurl }}';
+            var HOME         = BASE + '/';
+
+            /* Don't run the idle timer on the homepage or the upload page */
+            if (window.location.pathname === HOME ||
+                window.location.pathname === BASE  ||
+                window.location.pathname === BASE + '/index.html' ||
+                window.location.pathname.indexOf('/upload') !== -1) return;
+
+            var idleTimer    = null;
+            var warningTimer = null;
+            var IDLE_MS      = IDLE_MINUTES * 60 * 1000;
+            var WARNING_MS   = IDLE_MS - 15000; /* show warning 15s before redirect */
+
+            function resetIdle() {
+                clearTimeout(idleTimer);
+                clearTimeout(warningTimer);
+                document.getElementById('idle-overlay').style.display = 'none';
+
+                warningTimer = setTimeout(function() {
+                    /* Flash the nav as a subtle "going home soon" cue */
+                    document.querySelector('.nav-container').style.boxShadow =
+                        '0 4px 32px rgba(0,0,0,0.5), 0 0 0 2px rgba(102,252,241,0.5) inset';
+                }, WARNING_MS);
+
+                idleTimer = setTimeout(function() {
+                    window.location.href = HOME;
+                }, IDLE_MS);
+            }
+
+            function cancelIdle() {
+                resetIdle();
+                document.querySelector('.nav-container').style.boxShadow = '';
+            }
+            window.cancelIdle = cancelIdle;
+
+            /* Listen for any user activity */
+            ['mousedown','mousemove','keydown','touchstart','scroll','click']
+                .forEach(function(ev) {
+                    document.addEventListener(ev, resetIdle, { passive: true });
+                });
+
+            resetIdle(); /* start the clock */
+        })();
+    </script>
+
+</body>
+</html>

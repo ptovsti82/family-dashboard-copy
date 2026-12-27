@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ site.baseurl }}/assets/img/favicon.svg">
+  <style>
+    body { margin: 0; background: #f7f6f2; color: #1f2833; font: 18px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    header { background: #0B0C10; padding: 12px 20px; display: flex; gap: 20px; }
+    header a { color: #66FCF1; text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+    main { max-width: 44rem; margin: 0 auto; padding: 24px 20px 80px; }
+    h1 { font-size: 2rem; line-height: 1.2; }
+    h2 { margin-top: 2.2em; font-size: 1.35rem; }
+    a { color: #0b6b66; }
+    code { background: #e9e6dc; padding: 1px 6px; border-radius: 5px; font-size: 0.88em; overflow-wrap: anywhere; }
+    pre { background: #1f2833; color: #e6edf3; padding: 14px 16px; border-radius: 10px; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; font-size: 0.92rem; }
+    th, td { text-align: left; border: 1px solid #d8d2c2; padding: 7px 10px; vertical-align: top; }
+    th { background: #ece8dc; }
+    li { margin: 0.3em 0; }
+    blockquote { margin: 1em 0; padding: 2px 16px; border-left: 4px solid #45A29E; background: #eef5f3; }
+    img { max-width: 100%; }
+  </style>
+</head>
+<body>
+  <header><a href="{{ site.baseurl }}/">← Dashboard</a><a href="{{ site.baseurl }}/docs/">Setup guide</a></header>
+  <main>{{ content }}</main>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#12161f"/>
+  <path d="M800 130 L1040 200 V430 C1040 590 930 700 800 760 C670 700 560 590 560 430 V200 Z" fill="#23395b" stroke="#e0b04c" stroke-width="14"/>
+  <path d="M800 130 V760 M560 400 H1040" stroke="#e0b04c" stroke-width="10"/>
+  <g fill="#e0b04c" stroke="none">
+    <path d="M680 225 l16 34 37 5 -27 26 7 37 -33 -18 -33 18 7 -37 -27 -26 37 -5z"/>
+    <path d="M920 230 l55 48 h-15 v52 h-80 v-52 h-15z"/>
+    <path d="M700 460 c-50 30 -50 90 0 120 c50 -30 50 -90 0 -120z M694 575 h12 v55 h-12z"/>
+    <path d="M900 470 c-35 -35 -80 10 -45 48 l45 45 45 -45 c35 -38 -10 -83 -45 -48z"/>
+  </g>
+  <text x="800" y="845" text-anchor="middle" font-family="Georgia, serif" font-size="46" letter-spacing="10" fill="#e0b04c">YOUR CREST HERE</text>
+</svg>

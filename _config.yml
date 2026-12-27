@@ -1,0 +1,66 @@
+# ─────────────────────────────────────────────────────────────────────
+#  Family Dashboard: this is the only file you have to edit.
+#  Guide: docs/1-get-your-own-copy.md
+#
+#  This file is public if your repository is public. Keep names, addresses
+#  and PINs out of it. Those belong in your private Google Sheet.
+# ─────────────────────────────────────────────────────────────────────
+
+title: "Our Family"
+
+# ── Google Sheet ─────────────────────────────────────────────────────
+# Paste your Apps Script web app URL here (docs/2-google-sheet.md).
+# While this is empty the site runs in demo mode with made-up data.
+backend_url: ""
+
+# What the kids earn. Shown on the Chores and Parents pages.
+bucks_name: "Space Bucks"
+
+# ── Weather and map ──────────────────────────────────────────────────
+# Use your city, not your home address.
+weather:
+  label: "Denver, Colorado"
+  latitude: 39.74
+  longitude: -104.99
+  units: fahrenheit        # fahrenheit or celsius
+map_query: "Denver, Colorado"
+
+# ── Homepage backgrounds, in button order ────────────────────────────
+# family, bonus, nature, crest
+bg_modes: [family, bonus, nature, crest]
+photo_seconds: 30
+
+# Photos come from the assets/photos folders unless you connect
+# Cloudinary (docs/7-photos.md).
+cloudinary:
+  cloud: ""
+  family_tag: "family"
+  bonus_tag: "bonus"
+
+# To turn pages on and off, use the Settings page on the dashboard
+# (docs/8-customize.md).
+
+# ── Goals ────────────────────────────────────────────────────────────
+workout_goal: 3            # workouts per week
+reading:
+  # Leave the dates empty to use the current school year (Sept 1 to June 15).
+  start: ""                # such as 2026-09-01
+  end: ""
+  categories:
+    - { name: "Biography", goal: 5 }
+    - { name: "Fantasy", goal: 5 }
+    - { name: "Historical fiction", goal: 4 }
+    - { name: "Nonfiction", goal: 5 }
+    - { name: "Realistic fiction", goal: 5 }
+    - { name: "Mystery", goal: 4 }
+    - { name: "Poetry", goal: 2 }
+    - { name: "Free choice", goal: 10 }
+
+# Go back to the photos after this many minutes without a touch.
+idle_minutes: 3
+
+# ── You can leave everything below alone ─────────────────────────────
+exclude: [README.md, tests, Gemfile, Gemfile.lock, vendor]
+defaults:
+  - scope: { path: "docs" }
+    values: { layout: doc }

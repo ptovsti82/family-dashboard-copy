@@ -1,0 +1,95 @@
+---
+layout: default
+title: Settings
+---
+
+<style>
+  #pb-main { max-width: 620px; margin: 0 auto; }
+  #st-intro { text-align: center; margin: 8px 0 4px; line-height: 1.5; }
+  #st-status { min-height: 1.5em; margin: 4px 0 10px; text-align: center; color: #66FCF1; }
+  #st-status.error { color: #ff9b9b; }
+  #st-pages { background: #1F2833; border: 1px solid #45A29E; border-radius: 16px; overflow: hidden; }
+  .st-row {
+    display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 18px;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .st-row + .st-row { border-top: 1px solid rgba(69,162,158,0.35); }
+  #st-first { margin: 14px 8px 0; text-align: center; font-size: 0.9rem; line-height: 1.5; }
+  #st-first a { color: #66FCF1; }
+  .st-icon { font-size: 1.5rem; width: 1.6em; text-align: center; }
+  .st-name { flex: 1; color: #fff; font-size: 1.15rem; font-weight: 700; }
+  .st-name a { color: #66FCF1; }
+  .st-name small { display: block; color: #C5C6C7; font-size: 0.85rem; font-weight: 400; margin-top: 2px; }
+
+  /* An on/off switch made from a checkbox */
+  .st-row input {
+    appearance: none; -webkit-appearance: none; flex-shrink: 0; cursor: pointer;
+    width: 58px; height: 34px; border-radius: 17px; background: #4b5461; position: relative; transition: background 0.15s;
+  }
+  .st-row input::after {
+    content: ''; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px;
+    border-radius: 50%; background: #fff; transition: left 0.15s;
+  }
+  .st-row input:checked { background: #2f9e8f; }
+  .st-row input:checked::after { left: 28px; }
+  .st-row input:focus-visible { outline: 3px solid #66FCF1; outline-offset: 2px; }
+</style>
+
+<div id="pb-root">
+  {% include parent-lock.html %}
+
+  <div id="pb-main" hidden>
+    <h1>⚙️ Dashboard settings</h1>
+    <p id="st-intro">Choose which pages show in the menu. This changes every screen.</p>
+    <div id="st-status" role="status"></div>
+    <div id="st-pages">
+      {% for p in site.data.pages %}
+      <label class="st-row">
+        <span class="st-icon" aria-hidden="true">{{ p.icon }}</span>
+        <span class="st-name">{{ p.name }}<small>About {{ p.setup }} to set up · {{ p.needs }} · <a href="{{ site.baseurl }}/docs/{{ p.guide }}.html">Guide</a></small>{% if p.note %}<small>{{ p.note }}</small>{% endif %}</span>
+        <input type="checkbox" role="switch" value="{{ p.key }}">
+      </label>
+      {% endfor %}
+    </div>
+    <p id="st-first">Times are rough, and start once your <a href="{{ site.baseurl }}/docs/2-google-sheet.html">Google Sheet is connected</a>. See <a href="{{ site.baseurl }}/docs/">everything you need</a>.</p>
+    <button id="pb-lock-now" type="button">🔒 Lock this page</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var boxes = document.querySelectorAll('#st-pages input'), status = document.getElementById('st-status');
+  var queue = Promise.resolve();   // saves run one at a time, in the order they were tapped
+  var waiting = 0;
+
+  function say(text, isError) { status.textContent = text; status.className = isError ? 'error' : ''; }
+
+  /* The unlock check has just brought the current list */
+  function show() {
+    boxes.forEach(function (b) { b.checked = !Dash.isHidden(b.value); });
+    say(Dash.demo ? 'In the demo, changes last until you close this tab.' : '');
+  }
+
+  boxes.forEach(function (b) {
+    b.addEventListener('change', function () {
+      var on = b.checked, label = b.closest('.st-row').querySelector('.st-name').firstChild.textContent;
+      say('Saving…'); waiting++;
+      queue = queue.then(async function () {
+        try {
+          await ParentLock.api('setPage', { page: b.value, show: on });
+          if (!--waiting) say(label + ' is ' + (on ? 'on' : 'off') + '. Other screens follow within a few minutes.');
+        } catch (e) {
+          console.error(e);
+          waiting--; b.checked = !on;
+          say('That didn’t save for ' + label + ': ' + e.message, true);
+        }
+      });
+    });
+  });
+
+  /* Don't let someone leave with a tap still saving */
+  window.addEventListener('beforeunload', function (e) { if (waiting) e.preventDefault(); });
+
+  ParentLock.start(show);
+})();
+</script>

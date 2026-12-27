@@ -19,11 +19,11 @@ bucks_name: "Space Bucks"
 # ── Weather and map ──────────────────────────────────────────────────
 # Use your city, not your home address.
 weather:
-  label: "Denver, Colorado"
-  latitude: 39.74
-  longitude: -104.99
+  label: "Steilacoom, Washington"
+  latitude: 47.16
+  longitude: -122.59
   units: fahrenheit        # fahrenheit or celsius
-map_query: "Denver, Colorado"
+map_query: "Steilacoom, Washington"
 
 # ── Homepage backgrounds, in button order ────────────────────────────
 # family, bonus, nature, crest

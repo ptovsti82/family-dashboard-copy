@@ -11,7 +11,7 @@ title: "Our Family"
 # ── Google Sheet ─────────────────────────────────────────────────────
 # Paste your Apps Script web app URL here (docs/2-google-sheet.md).
 # While this is empty the site runs in demo mode with made-up data.
-backend_url: ""
+backend_url: "https://script.google.com/macros/s/AKfycbw1gVWudGxJJOSJr1J4ukAleuCPEq9L4kkRV7Yq1R8s_7Vx7VTcuj9jgjLW-xHxXzh1zQ/exec"
 
 # What the kids earn. Shown on the Chores and Parents pages.
 bucks_name: "Space Bucks"

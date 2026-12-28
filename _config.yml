@@ -27,7 +27,7 @@ map_query: "Steilacoom, Washington"
 
 # ── Homepage backgrounds, in button order ────────────────────────────
 # family, bonus, nature, crest
-bg_modes: [family, landscape, nature]
+bg_modes: [family, bonus, nature]
 photo_seconds: 30
 
 # Photos come from the assets/photos folders unless you connect

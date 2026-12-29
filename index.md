@@ -182,20 +182,28 @@ title: Home
     #arrow-prev { left: 24px; }
     #arrow-next { right: 24px; }
 
-    /* ── UPLOAD BUTTON — subtle camera, top-left, appears on hover ── */
-    #upload-btn {
-        position: fixed; top: 20px; left: 24px; z-index: 500;
-        background: rgba(0,0,0,0.35); backdrop-filter: blur(10px);
-        border: 1px solid rgba(255,255,255,0.15); border-radius: 50%;
-        width: 44px; height: 44px;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 1.2rem; cursor: pointer; text-decoration: none;
-        opacity: 0; transition: opacity 0.4s;
-        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    /* ── Today's calendar: matches the weather and workout widgets ── */
+    #today-box {
+        position: fixed; top: 28px; left: 28px; z-index: 21; width: 300px;
+        background: rgba(0,0,0,0.4); backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px); padding: 16px 18px;
+        border-radius: 20px; border: 1px solid rgba(255,255,255,0.1);
+        color: #fff; text-decoration: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        -webkit-tap-highlight-color: transparent;
     }
-    body:hover #upload-btn { opacity: 1; }
-    #upload-btn:hover { background: rgba(0,0,0,0.6); opacity: 1; }
-    @media (hover: none) { #upload-btn { opacity: 0.6; } }
+    #today-box:hover { background: rgba(0,0,0,0.55); }
+    #today-box:focus-visible { outline: 2px solid #66FCF1; outline-offset: 3px; }
+    .today-title {
+        font-size: 0.85rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 2px; opacity: 0.75; margin-bottom: 10px;
+    }
+    #today-events { display: flex; flex-direction: column; gap: 8px; }
+    .today-event { display: grid; grid-template-columns: 8px minmax(0,1fr); gap: 8px; align-items: start; }
+    .today-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; background: var(--event-color); }
+    .today-name { font-size: 0.92rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .today-time { font-size: 0.77rem; color: rgba(255,255,255,0.75); }
+    .today-message { color: rgba(255,255,255,0.76); font-size: 0.84rem; }
+    .today-more { color: rgba(255,255,255,0.7); font-size: 0.75rem; font-weight: 600; }
 
     /* ── LAPTOPS: keep the album buttons clear of the weather and the date ── */
     @media (min-width: 901px) and (max-width: 1700px) {
@@ -270,6 +278,23 @@ title: Home
         .caption-location { font-size: 1rem; }
         .caption-desc { font-size: 0.8rem; max-width: 240px; }
     }
+    /* Keep the two top widgets apart, including on small landscape displays. */
+    body.has-events #nature-caption { top: 28px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; max-width: calc(100vw - 690px); }
+    body.has-events .caption-desc { margin-left: auto; margin-right: auto; }
+    @media (max-width: 900px), (max-height: 500px) {
+        #today-box { top: 14px; left: 12px; width: min(260px, 44vw); padding: 8px 10px; border-radius: 14px; }
+        .today-title { font-size: 0.62rem; letter-spacing: 1.1px; margin-bottom: 6px; }
+        #today-events { gap: 5px; }
+        .today-name { font-size: 0.76rem; }
+        .today-time, .today-message, .today-more { font-size: 0.65rem; }
+        .today-dot { width: 6px; height: 6px; margin-top: 5px; }
+        .today-event { grid-template-columns: 6px minmax(0,1fr); gap: 6px; }
+        body.has-events #nature-caption { display: none; }
+    }
+    @media (max-height: 500px) {
+        #today-box { top: 8px; width: min(220px, 34vw); }
+        body.has-events .bg-selector { top: auto; bottom: 55px; left: 50%; transform: translateX(-50%); }
+    }
 </style>
 
 <div id="photo-bg-1"></div>
@@ -288,7 +313,7 @@ title: Home
 <button id="arrow-prev" class="photo-nav-arrow" onclick="handlePrev()" aria-label="Previous">&#10094;</button>
 <button id="arrow-next" class="photo-nav-arrow" onclick="handleNext()" aria-label="Next">&#10095;</button>
 
-<a id="upload-btn" href="{{ site.baseurl }}/upload/" title="Upload photos" aria-label="Upload photos">📷</a>
+<a id="today-box" data-page="calendar" href="{{ site.baseurl }}/calendar" aria-label="Open today's calendar"><div class="today-title">📅 Today's Events</div><div id="today-events" aria-live="polite"><div class="today-message">Loading calendar…</div></div></a>
 
 <div id="wk-box" data-page="workouts"><a href="{{ site.baseurl }}/workouts" aria-label="This week's workouts" style="color:inherit;text-decoration:none;display:block"><div class="wkb-title">💪 Workout Status</div><div id="wk-mini"></div></a></div>
 
@@ -608,5 +633,58 @@ title: Home
         }
         load();
         setInterval(load, 5 * 60 * 1000);
+    })();
+    /* ── Today's events: uses the same PIN-protected calendar as the calendar page. ── */
+    (function () {
+        var box = document.getElementById('today-box'), list = document.getElementById('today-events');
+        var esc = Dash.esc, events = [], loaded = false, missing = false, status = '', dayKey = '', busy = false;
+        function dayRange(now) {
+            var from = new Date(now); from.setHours(0,0,0,0);
+            var to = new Date(from); to.setDate(to.getDate() + 1);
+            return { from: from, to: to };
+        }
+        function todayEvents(values, range) {
+            return (values || []).map(function (ev) {
+                var date = function (v) { return ev.allDay ? Dash.localDay(v) : new Date(v); };
+                return { title: ev.title || '(No title)', allDay: !!ev.allDay, start: date(ev.start), end: date(ev.end),
+                    color: /^#[0-9a-fA-F]{6}$/.test(ev.color) ? ev.color : '#66FCF1' };
+            }).filter(function (ev) {
+                return ev.start < range.to && (ev.end > range.from || (ev.start >= range.from && ev.end.getTime() === ev.start.getTime()));
+            }).sort(function (a,b) { return (Number(b.allDay) - Number(a.allDay)) || (a.start - b.start); });
+        }
+        function render() {
+            var hidden = Dash.isHidden('calendar');
+            box.hidden = hidden; document.body.classList.toggle('has-events', !hidden);
+            if (hidden) return;
+            if (!loaded) { list.innerHTML = '<div class="today-message">' + esc(status || 'Loading calendar…') + '</div>'; return; }
+            var limit = matchMedia('(max-width: 900px), (max-height: 500px)').matches ? 2 : 4;
+            var from = dayRange(new Date()).from;
+            var time = function (d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
+            list.innerHTML = events.slice(0,limit).map(function (ev) {
+                var when = ev.allDay ? 'All day' : ev.start < from ? 'Ongoing · until ' + time(ev.end) : time(ev.start);
+                return '<div class="today-event"><span class="today-dot" style="--event-color:' + ev.color + '"></span><div><div class="today-name" title="' + esc(ev.title) + '">' + esc(ev.title) +
+                    '</div><div class="today-time">' + esc(when) + '</div></div></div>';
+            }).join('') + (!events.length ? '<div class="today-message">' + (missing ? 'No events from available calendars' : 'Nothing planned today') + '</div>' : '') +
+                (events.length > limit ? '<div class="today-more">+' + (events.length - limit) + ' more · Open calendar</div>' : '') +
+                ((missing || status) ? '<div class="today-more">' + esc(status || 'Some calendars unavailable') + '</div>' : '');
+        }
+        async function load() {
+            if (busy) return;
+            if (Dash.isHidden('calendar')) { render(); return; }
+            var range = dayRange(new Date()), key = Dash.isoDay(range.from);
+            if (key !== dayKey) { events = []; loaded = false; status = ''; dayKey = key; }
+            busy = true; render();
+            try {
+                var d = await Dash.api('calendar', { from: range.from.toISOString(), to: range.to.toISOString() }, { quiet: true });
+                events = todayEvents(d.events, range); missing = !!(d.skipped && d.skipped.length); loaded = true; status = '';
+            } catch (e) {
+                if (e.pin) { loaded = false; events = []; status = 'Open calendar to unlock'; }
+                else { status = loaded ? 'Calendar offline · last updated earlier' : 'Calendar unavailable · tap to retry'; }
+            } finally { busy = false; render(); }
+        }
+        load();
+        setInterval(load, 5 * 60 * 1000);
+        window.addEventListener('resize', render);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
     })();
 </script>

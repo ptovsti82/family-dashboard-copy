@@ -96,6 +96,21 @@ title: Workouts
   }
   .wk-msg { background: #1F2833; border-radius: 0.833em; padding: 1.25em; font-size: 1.2em; text-align: center; max-width: 27em; margin: 0 auto; }
 
+  /* Presidential fitness reference guides */
+  .wk-fitness { grid-column: 1 / -1; min-width: 0; }
+  .wk-fit-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6em; margin-bottom: .6em; }
+  .wk-fit-head h2 { margin: 0; }
+  .wk-fit-head select { font: inherit; font-size: .85em; color: #fff; background: #0B0C10; border: 1px solid #45A29E; border-radius: .5em; padding: .4em; max-width: 100%; }
+  .wk-fit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65em; }
+  .wk-fit-card { background: rgba(0,0,0,.22); border-radius: .65em; padding: .8em; min-width: 0; }
+  .wk-fit-card h3 { font-size: .85em; color: #66FCF1; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 .65em; }
+  .wk-fit-test { display: flex; justify-content: space-between; align-items: baseline; gap: .5em; font-size: .9em; }
+  .wk-fit-test strong { color: #fff; font-size: 1.35em; white-space: nowrap; }
+  .wk-fit-or { font-size: .7em; opacity: .65; margin: .3em 0; }
+  .wk-fit-note { font-size: .8em; margin: .6em 0 0; line-height: 1.5; }
+  .wk-fit-note a { color: #66FCF1; text-decoration: underline; }
+  @media (max-width: 700px) { .wk-fit-grid { grid-template-columns: 1fr; } }
+
   /* ── Log a workout ── */
   #wk-dlg {
     margin: auto; width: min(94vw, 34em); max-height: 92vh; overflow-y: auto; font-size: inherit;
@@ -249,13 +264,59 @@ title: Workouts
     return html;
   }
 
+  /* Official Presidential Physical Fitness Award benchmarks: administrator manual, p. 20.
+     Each row: sit-ups/min, plank seconds, push-ups/min, pull-ups, mile time, beep-test laps. */
+  var FIT_STANDARDS = {
+    Boys: [[33,73,9,2,'10:15',27],[36,90,14,4,'9:22',32],[40,95,17,5,'8:48',39],[41,109,18,5,'8:31',47],[45,119,22,6,'7:57',55],[47,119,27,6,'7:32',60],[50,127,31,7,'7:11',65],[53,134,39,7,'6:50',70],[56,134,40,10,'6:26',75],[57,156,42,11,'6:20',81],[57,156,44,11,'6:08',84],[57,156,53,13,'6:06',84]],
+    Girls: [[32,71,9,2,'11:20',22],[34,92,14,2,'10:36',25],[38,92,17,2,'10:02',29],[39,105,18,2,'9:30',35],[40,105,20,3,'9:19',41],[42,105,20,3,'9:02',46],[45,127,20,3,'8:23',49],[46,127,21,3,'8:13',50],[47,134,21,3,'7:59',50],[48,145,21,3,'7:59',50],[48,145,24,3,'7:59',50],[48,145,25,3,'7:59',50]]
+  };
+  var fitChoices = {};
+  function fitKids() {
+    return data.people.filter(function (p) { return String(p.role || '').toLowerCase() === 'kid' || isKid(p); });
+  }
+  function fitChoice(p, i) {
+    var key = 'wk-fitness-guide:' + p.name;
+    var val = fitChoices[key];
+    try { val = val || localStorage.getItem(key); } catch (e) {}
+    if (!/^(Boys|Girls):(?:[6-9]|1[0-7])$/.test(val || '')) val = i === 0 ? 'Boys:10' : i === 1 ? 'Girls:6' : 'Boys:6';
+    return val;
+  }
+  function fitnessHTML(p, i) {
+    var choice = fitChoice(p, i), parts = choice.split(':'), v = FIT_STANDARDS[parts[0]][Number(parts[1]) - 6];
+    var options = Object.keys(FIT_STANDARDS).map(function (group) {
+      return '<optgroup label="' + group + '">' + FIT_STANDARDS[group].map(function (_, j) {
+        var age = j + 6, value = group + ':' + age;
+        return '<option value="' + value + '"' + (value === choice ? ' selected' : '') + '>' + group + ' · age ' + age + (age === 17 ? '+' : '') + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    function card(title, a, x, b, y) {
+      return '<div class="wk-fit-card"><h3>' + title + '</h3><div class="wk-fit-test"><span>' + a + '</span><strong>' + x +
+        '</strong></div><div class="wk-fit-or">OR</div><div class="wk-fit-test"><span>' + b + '</span><strong>' + y + '</strong></div></div>';
+    }
+    return '<section class="wk-panel wk-fitness"><div class="wk-fit-head"><h2>' + icon(p) + ' ' + esc(p.name) +
+      ' · Presidential Fitness Guide</h2><select class="wk-fit-select" data-index="' + i + '" aria-label="Choose fitness benchmark age and category">' + options +
+      '</select></div><div class="wk-fit-grid">' +
+      card('Core strength', 'Sit-ups (1 min)', v[0], 'Plank', v[1] + ' sec') +
+      card('Upper body', 'Push-ups (1 min)', v[2], 'Pull-ups / chin-ups', v[3]) +
+      card('Cardiovascular fitness', '1-mile run', v[4], '20 m beep test', v[5] + ' laps') +
+      '</div><p class="wk-fit-note">Presidential Award benchmarks: meet one option in each of the three categories. Use these as long-term reference goals, not daily requirements; celebrate individual progress. <a href="https://www.pft.mil/documents/pft-administrator-manual.pdf#page=20" target="_blank" rel="noopener noreferrer">Official test standards ↗</a></p></section>';
+  }
+
   function render() {
     var people = tally(data);
     sub.textContent = 'Week of ' + Dash.monday().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
     body.innerHTML = '<div class="wk-main"><div class="wk-panel">' + weekHTML(people) +
-      '</div><div class="wk-panel">' + monthsHTML(people) + '</div></div>';
+      '</div><div class="wk-panel">' + monthsHTML(people) + '</div>' + fitKids().map(fitnessHTML).join('') + '</div>';
     body.querySelectorAll('.wk-panel')[1].appendChild(start);
     start.hidden = false;
+    body.querySelectorAll('.wk-fit-select').forEach(function (select) {
+      select.onchange = function () {
+        var p = fitKids()[Number(select.dataset.index)], key = 'wk-fitness-guide:' + p.name;
+        fitChoices[key] = select.value;
+        try { localStorage.setItem(key, select.value); } catch (e) {}
+        render();
+      };
+    });
     document.getElementById('wk-prev').onclick = function () { year--; render(); };
     document.getElementById('wk-next').onclick = function () { year++; render(); };
   }

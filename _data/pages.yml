@@ -10,5 +10,6 @@
 - { key: learn, name: Learn, icon: "🎓", path: /learn/, more: true, setup: "15 minutes", needs: "Google account", guide: 5-reading-and-learning }
 - { key: create, name: Create, icon: "🚀", path: /create/, more: true, setup: "10 minutes", needs: "Parent PIN and Creator backend", guide: 8-customize }
 - { key: workouts, name: Workouts, icon: "💪", path: /workouts, more: true, note: "Includes the box on the homepage.", setup: "5 minutes", needs: "Google account", guide: 4-workouts }
+- { key: huddle, name: Huddle, icon: "🤝", path: /huddle/, more: true, setup: "5 minutes", needs: "Parent PIN and Family Labs backend", guide: 8-customize }
 - { key: parents, name: Parents, icon: "🔒", path: /parents, more: true, icon_only: true, setup: "1 minute", needs: "Google account", guide: 3-chores-and-rewards }
 

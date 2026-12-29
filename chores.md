@@ -278,13 +278,15 @@ title: Chores
     if (/^(morning|am|before school)$/.test(v)) return 'morning';
     if (/^(after school|afternoon|after school chores|pm)$/.test(v)) return 'after-school';
     if (/^(before bed|bedtime|night|evening)$/.test(v)) return 'before-bed';
+    if (/^(other|flexible|other \/ flexible)$/.test(v)) return 'other';
     return '';
   }
-  function choreDetails(c) {
+  function choreDetails(c, index) {
     var original = String(c.chore), prefix = original.match(/^\s*\[?([^\]:]+)\]?\s*[:–—]\s*(.+)$/),
         bracket = original.match(/^\s*\[([^\]]+)\]\s*(.+)$/);
     var match = prefix || bracket, group = match && choreGroup(match[1]);
-    return { group: choreGroup(c.timeOfDay) || group || choreGroup(c.frequency) || 'other',
+    var orderedGroup = index >= 0 && index < 5 ? 'morning' : index >= 5 && index < 8 ? 'after-school' : index >= 8 && index < 11 ? 'before-bed' : 'other';
+    return { group: choreGroup(c.timeOfDay) || group || choreGroup(c.frequency) || orderedGroup,
       label: group ? match[2] : original };
   }
   function repeatable(c) { return String(c.frequency).trim().toLowerCase() === 'anytime'; }
@@ -301,7 +303,7 @@ title: Chores
     if (p.total && p.done === p.total) box.appendChild(node('empty-note', 'All scheduled missions complete! 🎉'));
     if (!mine.length) box.appendChild(node('empty-note', 'No chores yet.'));
     MISSION_GROUPS.forEach(function (g) {
-      var items = mine.filter(function (c) { return choreDetails(c).group === g.key; });
+      var items = mine.filter(function (c, index) { return choreDetails(c, index).group === g.key; });
       if (!items.length && g.key === 'other') return;
       var gp = progress(items), section = node('mission-group', '<h2 class="mission-group-title">' + g.label +
         '<span>' + gp.done + '/' + gp.total + '</span></h2>');

@@ -64,6 +64,15 @@ title: Chores
     padding: 12px 14px 14px;
   }
 
+  .mission-progress { margin: 0 0 16px; }
+  .mission-progress-label { display: flex; justify-content: space-between; gap: 8px; color: #e1e5e9; font-size: 0.9rem; font-weight: 700; }
+  .mission-progress-track { height: 8px; margin-top: 8px; border-radius: 8px; overflow: hidden; background: #38434f; }
+  .mission-progress-fill { height: 100%; background: #66FCF1; border-radius: 8px; transition: width 0.2s; }
+  .mission-group { margin-bottom: 18px; }
+  .mission-group:last-child { margin-bottom: 0; }
+  .mission-group-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.85rem; letter-spacing: 0.6px; color: #d6e1ea; margin: 0 0 8px; }
+  .mission-group-title span { color: #aab1b9; font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
+  .chore-star { font-family: 'Segoe UI Symbol', system-ui, sans-serif; font-variant-emoji: text; }
   .chore-item {
     background: #16202a; border-left: 3px solid #66FCF1; border-radius: 8px;
     padding: 10px 12px; margin-bottom: 8px;
@@ -257,21 +266,60 @@ title: Chores
     page.scrollTop = scroll;
   }
 
+  var MISSION_GROUPS = [
+    { key: 'morning', label: '☀️ Morning' },
+    { key: 'after-school', label: '🎒 After-school' },
+    { key: 'before-bed', label: '🌙 Before bed' },
+    { key: 'other', label: 'Other / flexible' }
+  ];
+
+  function choreGroup(value) {
+    var v = String(value || '').trim().toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
+    if (/^(morning|am|before school)$/.test(v)) return 'morning';
+    if (/^(after school|afternoon|after school chores|pm)$/.test(v)) return 'after-school';
+    if (/^(before bed|bedtime|night|evening)$/.test(v)) return 'before-bed';
+    return '';
+  }
+  function choreDetails(c) {
+    var original = String(c.chore), prefix = original.match(/^\s*\[?([^\]:]+)\]?\s*[:–—]\s*(.+)$/),
+        bracket = original.match(/^\s*\[([^\]]+)\]\s*(.+)$/);
+    var match = prefix || bracket, group = match && choreGroup(match[1]);
+    return { group: choreGroup(c.timeOfDay) || group || choreGroup(c.frequency) || 'other',
+      label: group ? match[2] : original };
+  }
+  function repeatable(c) { return String(c.frequency).trim().toLowerCase() === 'anytime'; }
+  function progress(chores) {
+    var tracked = chores.filter(function (c) { return !repeatable(c); });
+    return { done: tracked.filter(function (c) { return c.done; }).length, total: tracked.length };
+  }
   function missions(box, kid) {
     var mine = data.chores.filter(function (c) { return c.who.toLowerCase() === kid.name.toLowerCase(); });
-    var open = mine.filter(function (c) { return !c.done; });
-    if (!open.length) box.appendChild(node('empty-note', mine.length ? 'All missions complete! 🎉' : 'No chores yet.'));
-    mine.forEach(function (c) {
-      var el = node('chore-item' + (c.done ? ' done' : ''), '<div class="chore-check"' + (c.done ? ' aria-label="Completed"' : '') + '>' + (c.done ? '✓' : '') + '</div><div class="chore-info"><div class="chore-name">' + esc(c.chore) + '</div>' +
-        '<div class="chore-freq">' + esc(c.frequency) + (c.done ? ' · Completed' : '') + '</div></div><div class="chore-value">+' + c.bucks + ' ⭐</div>');
-      if (!c.done) el.onclick = function () {
-        ask('⭐', 'Complete Mission?', kid.name + ' finished “' + c.chore + '” for +' + c.bucks + ' ' + BUCKS + '?', 'Yes! +' + c.bucks + ' ⭐', 'btn-confirm', function () {
-          c.done = c.frequency.toLowerCase() !== 'anytime';
-          save(kid, c.bucks, 'completeChore', { chore: c.chore }, c.chore, function () { c.done = false; });
-          confettiFor(kid.name, false);
-        });
-      };
-      box.appendChild(el);
+    var p = progress(mine), pct = p.total ? Math.round(100 * p.done / p.total) : 0;
+    box.appendChild(node('mission-progress', '<div class="mission-progress-label"><span>' + p.done + ' of ' + p.total + ' completed</span><span>' + pct + '%</span></div>' +
+      '<div class="mission-progress-track" role="progressbar" aria-label="Chores completed" aria-valuemin="0" aria-valuemax="' + Math.max(1, p.total) + '" aria-valuenow="' + p.done + '"><div class="mission-progress-fill" style="width:' + pct + '%"></div></div>' +
+      (mine.some(repeatable) ? '<div class="empty-note">Anytime chores can be repeated and are not counted.</div>' : '')));
+    if (p.total && p.done === p.total) box.appendChild(node('empty-note', 'All scheduled missions complete! 🎉'));
+    if (!mine.length) box.appendChild(node('empty-note', 'No chores yet.'));
+    MISSION_GROUPS.forEach(function (g) {
+      var items = mine.filter(function (c) { return choreDetails(c).group === g.key; });
+      if (!items.length && g.key === 'other') return;
+      var gp = progress(items), section = node('mission-group', '<h2 class="mission-group-title">' + g.label +
+        '<span>' + gp.done + '/' + gp.total + '</span></h2>');
+      if (!items.length) section.appendChild(node('empty-note', 'No chores assigned.'));
+      items.forEach(function (c) {
+        var label = choreDetails(c).label, frequency = choreGroup(c.frequency) ? 'Daily' : c.frequency;
+        var el = node('chore-item' + (c.done ? ' done' : ''), '<div class="chore-check"' + (c.done ? ' aria-label="Completed"' : '') + '>' + (c.done ? '✓' : '') + '</div><div class="chore-info"><div class="chore-name">' + esc(label) + '</div>' +
+          '<div class="chore-freq">' + esc(frequency) + (c.done ? ' · Completed' : '') + '</div></div><div class="chore-value">+' + c.bucks + ' <span class="chore-star" aria-hidden="true">★</span></div>');
+        if (!c.done) el.onclick = function () {
+          ask('⭐', 'Complete Mission?', kid.name + ' finished “' + label + '” for +' + c.bucks + ' ' + BUCKS + '?', 'Yes! +' + c.bucks + ' ⭐', 'btn-confirm', function () {
+            c.done = !repeatable(c);
+            save(kid, c.bucks, 'completeChore', { chore: c.chore }, label, function () { c.done = false; });
+            confettiFor(kid.name, false);
+          });
+        };
+        section.appendChild(el);
+      });
+      box.appendChild(section);
     });
   }
 

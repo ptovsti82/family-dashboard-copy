@@ -23,7 +23,7 @@ weather:
   latitude: 47.16
   longitude: -122.59
   units: fahrenheit        # fahrenheit or celsius
-map_query: "Steilacoom, Washington"
+map_query: ""
 
 # ── Homepage backgrounds, in button order ────────────────────────────
 # family, bonus, nature, crest

@@ -219,7 +219,7 @@ var PARTS = {
   chores: function () {
     return read('Chores').filter(function (c) { return c.Chore; }).map(function (c) {
       return { chore: name(c.Chore), who: name(c['Assigned To']), bucks: Number(c['Space Bucks']) || 0,
-        frequency: name(c.Frequency) || 'Daily', done: isDone(c.Frequency, c['Last Completed']) };
+        frequency: name(c.Frequency) || 'Daily', timeOfDay: name(c['Time of Day']), done: isDone(c.Frequency, c['Last Completed']) };
     });
   },
   rewards: function () {

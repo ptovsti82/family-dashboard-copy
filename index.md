@@ -192,7 +192,7 @@ title: Home
         -webkit-tap-highlight-color: transparent;
     }
     #today-box:hover { background: rgba(0,0,0,0.55); }
-    #today-box:focus-visible { outline: 2px solid #66FCF1; outline-offset: 3px; }
+    #today-box:focus-within { outline: 2px solid #66FCF1; outline-offset: 3px; }
     .today-title {
         font-size: 0.85rem; font-weight: 700; text-transform: uppercase;
         letter-spacing: 2px; opacity: 0.75; margin-bottom: 10px;
@@ -313,7 +313,7 @@ title: Home
 <button id="arrow-prev" class="photo-nav-arrow" onclick="handlePrev()" aria-label="Previous">&#10094;</button>
 <button id="arrow-next" class="photo-nav-arrow" onclick="handleNext()" aria-label="Next">&#10095;</button>
 
-<a id="today-box" data-page="calendar" href="{{ site.baseurl }}/calendar" aria-label="Open today's calendar"><div class="today-title">📅 Today's Events</div><div id="today-events" aria-live="polite"><div class="today-message">Loading calendar…</div></div></a>
+<div id="today-box" data-page="calendar"><a href="{{ site.baseurl }}/calendar" aria-label="Open today's calendar" style="color:inherit;text-decoration:none;display:block"><div class="today-title">📅 Today's Events</div><div id="today-events" aria-live="polite"><div class="today-message">Loading calendar…</div></div></a></div>
 
 <div id="wk-box" data-page="workouts"><a href="{{ site.baseurl }}/workouts" aria-label="This week's workouts" style="color:inherit;text-decoration:none;display:block"><div class="wkb-title">💪 Workout Status</div><div id="wk-mini"></div></a></div>
 

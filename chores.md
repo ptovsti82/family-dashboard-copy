@@ -7,7 +7,8 @@ title: Chores
   #chores-root {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 88px;
-    overflow: hidden; display: flex; flex-direction: column;
+    overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column;
+    scrollbar-color: #45A29E rgba(255,255,255,0.06);
     background: #0B0C10;
     background-image: radial-gradient(ellipse at 50% 0%, #1a1a2e 0%, #0B0C10 70%);
     color: #C5C6C7; font-family: 'Segoe UI', system-ui, sans-serif;
@@ -32,12 +33,12 @@ title: Chores
   .page-tab.active { background: rgba(102,252,241,0.12); border-color: #66FCF1; color: #66FCF1; }
 
   #kids-row {
-    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; padding: 0 16px 12px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; flex: none; align-items: start; padding: 0 16px 12px;
   }
 
   .kid-card {
     background: #1F2833; border: 1px solid #45A29E; border-radius: 16px;
-    display: flex; flex-direction: column; overflow: hidden;
+    display: flex; flex-direction: column; min-width: 0;
     box-shadow: 0 0 20px rgba(69,162,158,0.15);
   }
   .card-header {
@@ -60,13 +61,8 @@ title: Chores
   .btn-undo.visible { display: block; }
 
   .card-body {
-    flex: 1; overflow-y: auto; padding: 12px 14px 14px;
-    scrollbar-width: auto; scrollbar-color: #45A29E rgba(255,255,255,0.06);
+    padding: 12px 14px 14px;
   }
-  .card-body::-webkit-scrollbar       { width: 12px; }
-  .card-body::-webkit-scrollbar-track { background: rgba(255,255,255,0.06); border-radius: 6px; margin: 4px 0; }
-  .card-body::-webkit-scrollbar-thumb { background: #45A29E; border-radius: 6px; border: 2px solid #1F2833; }
-  .card-body::-webkit-scrollbar-thumb:hover { background: #66FCF1; }
 
   .chore-item {
     background: #16202a; border-left: 3px solid #66FCF1; border-radius: 8px;
@@ -77,14 +73,20 @@ title: Chores
   }
   .chore-item:hover  { background: #1e303d; transform: translateX(3px); }
   .chore-item:active { transform: scale(0.98); }
-  .chore-item.done   { opacity: 0.35; pointer-events: none; }
+  .chore-item.done {
+    background: #252b32; border-left-color: #717b85; cursor: default;
+    pointer-events: none;
+  }
+  .chore-item.done .chore-name { color: #aab1b9; }
+  .chore-item.done .chore-freq { color: #aab1b9; opacity: 0.8; }
+  .chore-item.done .chore-value { color: #aab1b9; }
 
   .chore-check {
     width: 36px; height: 36px; border-radius: 50%; border: 2px solid #45A29E;
     flex-shrink: 0; display: flex; align-items: center; justify-content: center;
     font-size: 1rem; transition: background 0.2s;
   }
-  .chore-item.done .chore-check { background: #4CAF50; border-color: #4CAF50; }
+  .chore-item.done .chore-check { background: #65717d; border-color: #65717d; color: #fff; font-weight: 800; }
   .chore-info { flex: 1; min-width: 0; }
   .chore-name { font-size: 0.95rem; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chore-freq { font-size: 0.75rem; opacity: 0.45; margin-top: 2px; }
@@ -240,7 +242,7 @@ title: Chores
 
   function render() {
     var row = $('kids-row'), kids = data.people.filter(function (p) { return p.role === 'kid'; });
-    var scroll = Array.from(row.querySelectorAll('.card-body')).map(function (b) { return b.scrollTop; });
+    var page = $('chores-root'), scroll = page.scrollTop;
     row.textContent = '';
     if (!kids.length) { row.appendChild(node('empty-note', 'Add someone with the role Kid to the People tab.')); return; }
     kids.forEach(function (kid) {
@@ -252,17 +254,17 @@ title: Chores
       (tab === 'missions' ? missions : rewards)(card.querySelector('.card-body'), kid);
       row.appendChild(card);
     });
-    row.querySelectorAll('.card-body').forEach(function (b, i) { b.scrollTop = scroll[i] || 0; });
+    page.scrollTop = scroll;
   }
 
   function missions(box, kid) {
     var mine = data.chores.filter(function (c) { return c.who.toLowerCase() === kid.name.toLowerCase(); });
     var open = mine.filter(function (c) { return !c.done; });
     if (!open.length) box.appendChild(node('empty-note', mine.length ? 'All missions complete! 🎉' : 'No chores yet.'));
-    open.forEach(function (c) {
-      var el = node('chore-item', '<div class="chore-check"></div><div class="chore-info"><div class="chore-name">' + esc(c.chore) + '</div>' +
-        '<div class="chore-freq">' + esc(c.frequency) + '</div></div><div class="chore-value">+' + c.bucks + ' ⭐</div>');
-      el.onclick = function () {
+    mine.forEach(function (c) {
+      var el = node('chore-item' + (c.done ? ' done' : ''), '<div class="chore-check"' + (c.done ? ' aria-label="Completed"' : '') + '>' + (c.done ? '✓' : '') + '</div><div class="chore-info"><div class="chore-name">' + esc(c.chore) + '</div>' +
+        '<div class="chore-freq">' + esc(c.frequency) + (c.done ? ' · Completed' : '') + '</div></div><div class="chore-value">+' + c.bucks + ' ⭐</div>');
+      if (!c.done) el.onclick = function () {
         ask('⭐', 'Complete Mission?', kid.name + ' finished “' + c.chore + '” for +' + c.bucks + ' ' + BUCKS + '?', 'Yes! +' + c.bucks + ' ⭐', 'btn-confirm', function () {
           c.done = c.frequency.toLowerCase() !== 'anytime';
           save(kid, c.bucks, 'completeChore', { chore: c.chore }, c.chore, function () { c.done = false; });

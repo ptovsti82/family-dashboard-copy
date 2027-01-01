@@ -171,7 +171,7 @@
             workoutGoal: {{ site.workout_goal | default: 3 }}
         };
     </script>
-    <script src="{{ site.baseurl }}/assets/js/dash.js"></script>
+    <script src="{{ site.baseurl }}/assets/js/dash.js?v=training-history-v2"></script>
     {% if site.backend_url == nil or site.backend_url == "" %}<script src="{{ site.baseurl }}/assets/js/demo-backend.js"></script>
     <a id="demo-note" href="{{ site.baseurl }}/docs/">Demo data · <u>Make it yours</u></a>{% endif %}
 

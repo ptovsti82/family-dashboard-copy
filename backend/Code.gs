@@ -63,6 +63,7 @@ var TABS = {
   },
   Log: { headers: ['When', 'Who', 'Action', 'Detail', 'Space Bucks', 'Undone', 'ID'] },
   Workouts: { headers: ['Date', 'Who', 'Activity', 'Minutes', 'ID'] },
+  TrainingHistory: { headers: ['ID', 'Who', 'Date', 'Kind', 'Record'] },
   Reading: { headers: ['Date', 'Who', 'Category', 'Title', 'Counts As', 'ID'] },
   Books: {
     headers: ['Category', 'Title', 'Who'],
@@ -200,6 +201,7 @@ var ACTIONS = {
   award: { writes: true, parentOnly: true, run: award },
   undo: { writes: true, run: undo },
   logWorkout: { writes: true, run: logWorkout },
+  saveTraining: { writes: true, run: saveTraining },
   addBook: { writes: true, run: addBook },
   logLearning: { writes: true, run: logLearning },
   remove: { writes: true, run: removeEntry },
@@ -226,6 +228,10 @@ var PARTS = {
     return read('Rewards').filter(function (r) { return r.Reward; }).map(function (r) {
       return { reward: name(r.Reward), cost: Number(r.Cost) || 0, icon: String(r.Icon || '🎁'), description: String(r.Description || '') };
     });
+  },
+  training: function () {
+    if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TrainingHistory')) return [];
+    return read('TrainingHistory').map(function(r) { try { return JSON.parse(r.Record); } catch(e) { return null; } }).filter(Boolean);
   },
   workouts: function () {
     return read('Workouts').filter(function (w) { return w.Who && w.Date; }).map(function (w) {
@@ -333,6 +339,33 @@ function addLog(who, action, detail, bucks) {
 }
 
 /* ── Workouts, reading and learning ─────────────────────────────────────── */
+
+/** Upsert by stable record ID, preserving original dates and preventing duplicate migration. */
+function saveTraining(req) {
+  var records=req.records;
+  if(!Array.isArray(records)||records.length>500)throw new Error('Invalid training records.');
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), tab='TrainingHistory';
+  if(!ss.getSheetByName(tab)){
+    var sh=ss.insertSheet(tab), h=TABS[tab].headers;
+    sh.getRange(1,1,1,h.length).setValues([h]).setFontWeight('bold');sh.setFrozenRows(1);
+  }
+  var existing=read(tab), ids=[];
+  records.forEach(function(r){
+    person(r.who);
+    if(!/^[a-zA-Z0-9_-]{1,100}$/.test(r.id)||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||['sessions','assess','skills'].indexOf(r.kind)<0)throw new Error('Invalid training record.');
+    if(r.kind==='sessions' && (r.status!=='saved'||!Array.isArray(r.rows)||!r.rows.length))throw new Error('Incomplete session.');
+    if(r.kind!=='sessions' && (!r.values||!Object.keys(r.values).length))throw new Error('Missing test results.');
+    var old=existing.filter(function(x){return String(x.ID)===r.id;})[0];
+    if(old && (!same(old.Who,r.who)||old.Kind!==r.kind))throw new Error('Training record does not match.');
+    var clean=Object.assign({},r);delete clean.pending;
+    var payload=JSON.stringify(clean);
+    if(payload.length>45000)throw new Error('Training record is too large.');
+    if(old){setCell(tab,old._row,'Record',payload);setCell(tab,old._row,'Date',r.date);}
+    else{append(tab,{ID:r.id,Who:r.who,Date:r.date,Kind:r.kind,Record:payload});}
+    ids.push(r.id);
+  });
+  return {ids:ids};
+}
 
 function logWorkout(req) {
   person(req.who);
@@ -465,3 +498,4 @@ function monday(isoDay) {
   d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
   return d.toISOString().slice(0, 10);
 }
+

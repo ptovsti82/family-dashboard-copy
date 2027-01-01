@@ -22,6 +22,7 @@
 
   async function send(action, data, pin) {
     var res, body = Object.assign({}, data, { action: action, pin: pin || '' });
+    if(action==='load' && (body.parts||[]).indexOf('workouts')>=0) body.parts=Array.from(new Set(body.parts.concat('training')));
     if (demo) res = await window.DashDemo(body, K);
     else {
       /* A plain-text body avoids a CORS preflight, which Apps Script can't answer. */
@@ -31,6 +32,10 @@
     }
     if (res.hiddenPages) { heard = Date.now(); applyPages(res.hiddenPages); }
     if (res.error) throw res.code === 'pin' ? new PinError(res.error) : new Error(res.error);
+    if(action==='load' && res.workouts) {
+      var all=mergeTraining(res.training);
+      res.workouts=combineWorkouts(res.workouts,all);
+    }
     return res;
   }
 
@@ -100,6 +105,75 @@
     }
   }
 
+  /* Training history: keep prior on-device records, reconcile shared records by stable ID,
+     and count each completed activity once without counting old guided workouts twice. */
+  var trainingKey = K + 'training-v1';
+  function trainingStore() {
+    var all = {};
+    try { all = JSON.parse(store.get(trainingKey) || '{}') || {}; } catch(e) {}
+    Object.keys(all).forEach(function(who) {
+      var rec = all[who], seen = {};
+      ['sessions','assess','skills'].forEach(function(kind) {
+        if (!Array.isArray(rec[kind])) rec[kind] = [];
+        rec[kind].forEach(function(row) {
+          if (row.id) return;
+          var key = JSON.stringify([who,kind,row.date,row.title||'',row.rows||row.values||{}]);
+          var hash = 2166136261;
+          for(var i=0;i<key.length;i++){hash ^= key.charCodeAt(i);hash=Math.imul(hash,16777619);}
+          var base = 'old-'+(hash>>>0).toString(36);
+          seen[base]=(seen[base]||0)+1;
+          row.id=base+'-'+seen[base]; row.legacy=true; row.pending=true;
+        });
+      });
+    });
+    store.set(trainingKey,JSON.stringify(all));
+    return all;
+  }
+  function trainingRecords(all) {
+    var rows=[];
+    Object.keys(all).forEach(function(who){
+      ['sessions','assess','skills'].forEach(function(kind){
+        (all[who][kind]||[]).forEach(function(row){
+          if(kind==='sessions' ? row.status==='saved' && row.rows && row.rows.length : row.values && Object.keys(row.values).length)
+            rows.push(Object.assign({},row,{who:who,kind:kind}));
+        });
+      });
+    });
+    return rows;
+  }
+  function mergeTraining(remote) {
+    var all=trainingStore();
+    (remote||[]).forEach(function(row){
+      var rec=all[row.who]||(all[row.who]={sessions:[],assess:[],skills:[]});
+      var items=rec[row.kind], i=items.findIndex(function(x){return x.id===row.id;});
+      var copy=Object.assign({},row,{pending:false}); delete copy.who; delete copy.kind;
+      if(i<0)items.push(copy);else if(!items[i].pending)items[i]=copy;
+    });
+    store.set(trainingKey,JSON.stringify(all)); return all;
+  }
+  function combineWorkouts(workouts,all) {
+    var out=(workouts||[]).slice(), used={};
+    trainingRecords(all).forEach(function(row){
+      if(row.legacy && row.kind==='sessions'){
+        var matched=out.find(function(w,i){return !used[i] && !w.training && String(w.who).toLowerCase()===row.who.toLowerCase() && w.date===row.date && w.activity===row.title;});
+        if(matched){used[out.indexOf(matched)]=true;return;}
+      }
+      out.push({id:'training:'+row.id,who:row.who,date:row.date,activity:row.kind==='sessions'?row.title:row.kind==='assess'?'Fitness test':'Sports skills',minutes:row.minutes||0,training:true});
+    });
+    return out;
+  }
+  async function syncTraining() {
+    var all=trainingStore(), pending=trainingRecords(all).filter(function(r){return r.pending;});
+    if(!pending.length)return true;
+    var result=await api('saveTraining',{records:pending});
+    var confirmed=new Set(result.ids||[]), latest=trainingStore();
+    Object.keys(latest).forEach(function(who){['sessions','assess','skills'].forEach(function(kind){
+      latest[who][kind].forEach(function(row){if(confirmed.has(row.id))row.pending=false;});
+    });});
+    store.set(trainingKey,JSON.stringify(latest));
+    return confirmed.size===pending.length;
+  }
+
   /* Dates as 2026-01-31 in this device's time zone */
   function isoDay(d) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -111,5 +185,6 @@
     return d;
   }
 
-  window.Dash = { api: api, esc: esc, demo: demo, config: C, key: K, store: store, isoDay: isoDay, localDay: localDay, monday: monday, isHidden: isHidden };
+  window.Dash = { api: api, esc: esc, demo: demo, config: C, key: K, store: store, isoDay: isoDay, localDay: localDay, monday: monday, isHidden: isHidden, trainingStore:trainingStore, syncTraining:syncTraining, combineWorkouts:combineWorkouts };
 })();
+
